@@ -51,4 +51,19 @@ public record HaikuWord(int id, String word, PartOfSpeech partOfSpeech, int numS
                 + ", " + partOfSpeech.toString()
                 + ", " + Integer.toString(numSyllables) + "]";
     }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == this) {
+            return true;
+        }
+        if (o == null || !(o instanceof HaikuWord)) {
+            return false;
+        }
+        final HaikuWord oWord = (HaikuWord) o;
+        return (this.id == oWord.id())
+                && this.word.equals(oWord.word())
+                && (this.numSyllables == oWord.numSyllables())
+                && this.partOfSpeech.equals(oWord.partOfSpeech());
+    }
 }

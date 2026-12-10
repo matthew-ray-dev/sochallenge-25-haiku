@@ -1,12 +1,15 @@
 package com.example.matthewray.graph;
 
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.SequencedMap;
 import java.util.Set;
 
@@ -380,6 +383,90 @@ public class Graph<T> {
         node.detachFromParentGraph();
     }
 
+    private static class TargetCostPathIterator<T> implements Iterator<List<T>> {
+        private Deque<Node<T>> searchStack;
+        private Deque<Integer> searchCostTracker;
+        private Deque<Integer> searchDepthTracker;
+        private Deque<Node<T>> searchCurrentPathTracker;
+        private List<Node<T>> mostRecentFoundPath;
+        private final Node<T> startNode;
+        private final int targetCost;
+        private boolean lookedForNext;
+
+        public TargetCostPathIterator(final Node<T> startNode, final int targetCost) {
+            this.startNode = startNode;
+            this.targetCost = targetCost;
+            resetSearchState();
+            lookedForNext = false;
+        }
+
+        private void resetSearchState() {
+            searchStack = new LinkedList<>();
+            searchCostTracker = new LinkedList<>();
+            searchDepthTracker = new LinkedList<>();
+            searchCurrentPathTracker = new LinkedList<>();
+            mostRecentFoundPath = null;
+            //
+            // TODO: validateSingleNode(startNode);
+            searchStack.add(startNode);
+            searchCostTracker.add(0);
+            searchDepthTracker.add(0);
+        }
+
+        @Override
+        public boolean hasNext() {
+            if (!lookedForNext) {
+                findNextPath();
+                lookedForNext = true;
+            }
+            return (mostRecentFoundPath != null);
+        }
+
+        @Override
+        public List<T> next() {
+            if (!lookedForNext) {
+                findNextPath();
+                lookedForNext = true;
+            }
+            if (mostRecentFoundPath == null) {
+                throw new NoSuchElementException();
+            } else {
+                lookedForNext = false;
+                return mostRecentFoundPath.stream().map(node -> node.getValue()).toList();
+            }
+        }
+
+        private void findNextPath() {
+            while (searchStack.size() > 0) {
+                final Node<T> currentNode = searchStack.removeLast();
+                final int currentPathCost = searchCostTracker.removeLast();
+                final int currentDepth = searchDepthTracker.removeLast();
+                for (int i = searchCurrentPathTracker.size() - 1; i >= currentDepth; i--) {
+                    searchCurrentPathTracker.removeLast();
+                }
+                searchCurrentPathTracker.add(currentNode);
+                // See if we hit or exceeded the target
+                if (currentPathCost >= targetCost) {
+                    if (currentPathCost == targetCost) {
+                        // Found a new path, stop here
+                        mostRecentFoundPath = List.copyOf(searchCurrentPathTracker);
+                        return;
+                    }
+                } else {
+                    for (Map.Entry<Node<T>, Integer> entry : currentNode.downstreamEdgeCostByNode.entrySet()) {
+                        final Node<T> downstreamNode = entry.getKey();
+                        final int downstreamEdgeCost = entry.getValue();
+                        searchStack.add(downstreamNode);
+                        searchCostTracker.add(currentPathCost + downstreamEdgeCost);
+                        searchDepthTracker.add(currentDepth + 1);
+                    }
+                }
+            }
+            // If we didn't return yet, there was nothing to find
+            mostRecentFoundPath = null;
+        }
+    }
+
     /**
      * Starting from the given node, find all paths through the graph with a
      * traversal cost equal to the given cost, then return each path as a list of
@@ -394,52 +481,85 @@ public class Graph<T> {
      *         through the graph.
      */
     public List<List<T>> findAllPathsWithCost(final Node<T> startNode, final int targetCost) {
-        validateSingleNode(startNode);
-        final List<List<Node<T>>> foundPaths = new LinkedList<>();
-        // depth-first-search
-        /*
-         * let S be a stack
-         * S.push(v)
-         * while S is not empty do
-         * ... v = S.pop()
-         * ... if v is not labeled as discovered then
-         * ....... label v as discovered
-         * ....... for all edges from v to w in G.adjacentEdges(v) do
-         * ........... S.push(w)
-         */
-        final Deque<Node<T>> searchStack = new LinkedList<>();
-        final Deque<Integer> searchCostTracker = new LinkedList<>();
-        final Deque<Integer> searchDepthTracker = new LinkedList<>();
-        final Deque<Node<T>> searchCurrentPathTracker = new LinkedList<>();
-        // Use add() and removeLast() instead of push() and pop(),
-        // so the found paths won't be in reverse order.
-        searchStack.add(startNode);
-        searchCostTracker.add(0);
-        searchDepthTracker.add(0);
-        while (searchStack.size() > 0) {
-            final Node<T> currentNode = searchStack.removeLast();
-            final int currentPathCost = searchCostTracker.removeLast();
-            final int currentDepth = searchDepthTracker.removeLast();
-            for (int i = searchCurrentPathTracker.size() - 1; i >= currentDepth; i--) {
-                searchCurrentPathTracker.removeLast();
-            }
-            searchCurrentPathTracker.add(currentNode);
-            // See if we hit or exceeded the target
-            if (currentPathCost >= targetCost) {
-                if (currentPathCost == targetCost) {
-                    foundPaths.add(List.copyOf(searchCurrentPathTracker));
-                }
-            } else {
-                for (Map.Entry<Node<T>, Integer> entry : currentNode.downstreamEdgeCostByNode.entrySet()) {
-                    final Node<T> downstreamNode = entry.getKey();
-                    final int downstreamEdgeCost = entry.getValue();
-                    searchStack.add(downstreamNode);
-                    searchCostTracker.add(currentPathCost + downstreamEdgeCost);
-                    searchDepthTracker.add(currentDepth + 1);
-                }
-            }
+        final Iterator<List<T>> itr = pathsByCostIterator(startNode, targetCost);
+        final List<List<T>> foundPaths = new ArrayList<>();
+        while (itr.hasNext()) {
+            foundPaths.add(itr.next());
         }
-
-        return foundPaths.stream().map((path) -> path.stream().map((node) -> node.getValue()).toList()).toList();
+        return foundPaths;
     }
+
+    public Iterator<List<T>> pathsByCostIterator(final Node<T> startNode, final int targetCost) {
+        validateSingleNode(startNode);
+        final TargetCostPathIterator<T> itr = new TargetCostPathIterator<>(startNode, targetCost);
+        return itr;
+    }
+
+    // /**
+    // * Starting from the given node, find all paths through the graph with a
+    // * traversal cost equal to the given cost, then return each path as a list of
+    // * its node-values. If different nodes have equal values, then some of these
+    // * node-value lists may be duplicates.
+    // *
+    // * @param startNode
+    // * Node to start searching from
+    // * @param targetCost
+    // * Target cost
+    // * @return List of list of node-values. Each sublist represents a distinct
+    // path
+    // * through the graph.
+    // */
+    // @Deprecated
+    // public List<List<T>> findAllPathsWithCostOLD(final Node<T> startNode, final
+    // int targetCost) {
+    // validateSingleNode(startNode);
+    // final List<List<Node<T>>> foundPaths = new LinkedList<>();
+    // // depth-first-search
+    // /*
+    // * let S be a stack
+    // * S.push(v)
+    // * while S is not empty do
+    // * ... v = S.pop()
+    // * ... if v is not labeled as discovered then
+    // * ....... label v as discovered
+    // * ....... for all edges from v to w in G.adjacentEdges(v) do
+    // * ........... S.push(w)
+    // */
+    // final Deque<Node<T>> searchStack = new LinkedList<>();
+    // final Deque<Integer> searchCostTracker = new LinkedList<>();
+    // final Deque<Integer> searchDepthTracker = new LinkedList<>();
+    // final Deque<Node<T>> searchCurrentPathTracker = new LinkedList<>();
+    // // Use add() and removeLast() instead of push() and pop(),
+    // // so the found paths won't be in reverse order.
+    // searchStack.add(startNode);
+    // searchCostTracker.add(0);
+    // searchDepthTracker.add(0);
+    // while (searchStack.size() > 0) {
+    // final Node<T> currentNode = searchStack.removeLast();
+    // final int currentPathCost = searchCostTracker.removeLast();
+    // final int currentDepth = searchDepthTracker.removeLast();
+    // for (int i = searchCurrentPathTracker.size() - 1; i >= currentDepth; i--) {
+    // searchCurrentPathTracker.removeLast();
+    // }
+    // searchCurrentPathTracker.add(currentNode);
+    // // See if we hit or exceeded the target
+    // if (currentPathCost >= targetCost) {
+    // if (currentPathCost == targetCost) {
+    // foundPaths.add(List.copyOf(searchCurrentPathTracker));
+    // }
+    // } else {
+    // for (Map.Entry<Node<T>, Integer> entry :
+    // currentNode.downstreamEdgeCostByNode.entrySet()) {
+    // final Node<T> downstreamNode = entry.getKey();
+    // final int downstreamEdgeCost = entry.getValue();
+    // searchStack.add(downstreamNode);
+    // searchCostTracker.add(currentPathCost + downstreamEdgeCost);
+    // searchDepthTracker.add(currentDepth + 1);
+    // }
+    // }
+    // }
+
+    // return foundPaths.stream().map((path) -> path.stream().map((node) ->
+    // node.getValue()).toList()).toList();
+    // }
 }

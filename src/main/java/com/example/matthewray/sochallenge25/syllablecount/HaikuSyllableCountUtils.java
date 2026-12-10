@@ -4,12 +4,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.SequencedCollection;
 
 import com.example.matthewray.graph.Graph;
 import com.example.matthewray.graph.Graph.Node;
+import com.example.matthewray.sochallenge25.HaikuWord;
 
 public class HaikuSyllableCountUtils {
     private static final int NUM_HAIKU_LINES = 3;
@@ -18,7 +20,8 @@ public class HaikuSyllableCountUtils {
     private static final int LINE_TWO_SCOUNT = 7;
     private static final int LINE_THREE_SCOUNT = 5;
     private static final int MAX_LINE_SCOUNT = LINE_TWO_SCOUNT;
-    private static final int TOTAL_SCOUNT = LINE_ONE_SCOUNT + LINE_TWO_SCOUNT + LINE_THREE_SCOUNT;
+    /** Number of syllables in a valid haiku */
+    public static final int TOTAL_SCOUNT = LINE_ONE_SCOUNT + LINE_TWO_SCOUNT + LINE_THREE_SCOUNT;
     private static final int[] TOTAL_SCOUNTS_EXCLUDING_FIRST_WORD = new int[] {
             TOTAL_SCOUNT - 5,
             TOTAL_SCOUNT - 4,
@@ -37,8 +40,9 @@ public class HaikuSyllableCountUtils {
     /** i.e. 7L, or in bits, 00000...00111. */
     private static final long BITMAP_BITMASK = (~0L) >>> (Long.SIZE - BITMAP_BITS_PER_UNIT);
 
-    private static final long[] VALID_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD;
-    private static final long[] VALID_SYLLABLE_PATTERNS_AFTER_FIRST_WORD;
+    private static final long[] VALID_SORTED_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD;
+    private static final long[] VALID_SORTED_SYLLABLE_PATTERNS_AFTER_FIRST_WORD;
+    private static final Map<Long, List<Integer>> COMPRESSED_SORTED_PATTERN_TO_REPRESENTATIVE_ACTUAL_PATTERN;
     static {
         final Map<Integer, List<List<Integer>>> sCountPatternsByTotal = buildHaikuSyllablePatternsAfterOrIncludingFirstWord();
         final List<List<Integer>> fullLengthSCountPatterns = sCountPatternsByTotal.get(TOTAL_SCOUNT);
@@ -49,23 +53,33 @@ public class HaikuSyllableCountUtils {
         final int numShorterPatterns = shorterSCountPatterns.values().stream()
                 .map(patternsGroup -> patternsGroup.size())
                 .reduce(0, (a, b) -> a + b);
-        VALID_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD = new long[numFullLengthPatterns];
-        VALID_SYLLABLE_PATTERNS_AFTER_FIRST_WORD = new long[numShorterPatterns];
+        VALID_SORTED_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD = new long[numFullLengthPatterns];
+        VALID_SORTED_SYLLABLE_PATTERNS_AFTER_FIRST_WORD = new long[numShorterPatterns];
 
+        final Map<Long, List<Integer>> sortedToUnsorted = new HashMap<>();
         int i = 0;
         for (List<Integer> pattern : fullLengthSCountPatterns) {
-            VALID_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD[i] = convertSyllablePatternListToUnsignedLong(pattern);
+            final List<Integer> sortedPattern = new ArrayList<>(pattern);
+            sortedPattern.sort(Integer::compareUnsigned);
+            final long compressedSorted = convertSyllablePatternListToUnsignedLong(sortedPattern);
+            VALID_SORTED_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD[i] = compressedSorted;
+            sortedToUnsorted.put(compressedSorted, pattern);
             i++;
         }
         int j = 0;
         for (List<List<Integer>> patternsGroup : shorterSCountPatterns.values()) {
             for (List<Integer> pattern : patternsGroup) {
-                VALID_SYLLABLE_PATTERNS_AFTER_FIRST_WORD[j] = convertSyllablePatternListToUnsignedLong(pattern);
+                final List<Integer> sortedPattern = new ArrayList<>(pattern);
+                sortedPattern.sort(Integer::compareUnsigned);
+                final long compressedSorted = convertSyllablePatternListToUnsignedLong(sortedPattern);
+                VALID_SORTED_SYLLABLE_PATTERNS_AFTER_FIRST_WORD[j] = compressedSorted;
+                sortedToUnsorted.put(compressedSorted, pattern);
                 j++;
             }
         }
-        Arrays.sort(VALID_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD);
-        Arrays.sort(VALID_SYLLABLE_PATTERNS_AFTER_FIRST_WORD);
+        Arrays.sort(VALID_SORTED_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD);
+        Arrays.sort(VALID_SORTED_SYLLABLE_PATTERNS_AFTER_FIRST_WORD);
+        COMPRESSED_SORTED_PATTERN_TO_REPRESENTATIVE_ACTUAL_PATTERN = Map.copyOf(sortedToUnsorted);
     }
 
     /**
@@ -123,7 +137,7 @@ public class HaikuSyllableCountUtils {
         List<Integer> sortedSCountPattern = new ArrayList<>(sCountPattern);
         sortedSCountPattern.sort((a, b) -> Integer.compare(a, b));
         long patternAsUnsignedLong = convertSyllablePatternListToUnsignedLong(sortedSCountPattern);
-        return (Arrays.binarySearch(VALID_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD, patternAsUnsignedLong) >= 0);
+        return (Arrays.binarySearch(VALID_SORTED_SYLLABLE_PATTERNS_INCLUDING_FIRST_WORD, patternAsUnsignedLong) >= 0);
     }
 
     /**
@@ -187,7 +201,53 @@ public class HaikuSyllableCountUtils {
         List<Integer> sortedSCountPattern = new ArrayList<>(sCountPattern);
         sortedSCountPattern.sort((a, b) -> Integer.compare(a, b));
         long patternAsUnsignedLong = convertSyllablePatternListToUnsignedLong(sortedSCountPattern);
-        return (Arrays.binarySearch(VALID_SYLLABLE_PATTERNS_AFTER_FIRST_WORD, patternAsUnsignedLong) >= 0);
+        return (Arrays.binarySearch(VALID_SORTED_SYLLABLE_PATTERNS_AFTER_FIRST_WORD, patternAsUnsignedLong) >= 0);
+    }
+
+    public static String arrangeWordsToHaiku(List<HaikuWord> words, HaikuWord startingWord) {
+        List<HaikuWord> remainingWords = words.stream()
+                .filter(word -> !startingWord.equals(word))
+                .toList();
+        HashMap<Integer, LinkedList<String>> wordsBySyllableCount = new HashMap<>();
+        for (HaikuWord word : remainingWords) {
+            final LinkedList<String> wordList;
+            if (wordsBySyllableCount.containsKey(word.numSyllables())) {
+                wordList = wordsBySyllableCount.get(word.numSyllables());
+            } else {
+                wordList = new LinkedList<>();
+                wordsBySyllableCount.put(word.numSyllables(), wordList);
+            }
+            wordList.push(word.word());
+        }
+        final long remainingWordsCompressedSortedSyllablePattern = convertSyllablePatternListToUnsignedLong(
+                remainingWords.stream()
+                        .map(word -> word.numSyllables())
+                        .sorted()
+                        .toList());
+        if (Arrays.binarySearch(VALID_SORTED_SYLLABLE_PATTERNS_AFTER_FIRST_WORD,
+                remainingWordsCompressedSortedSyllablePattern) >= 0) {
+            final List<Integer> syllableTemplate = COMPRESSED_SORTED_PATTERN_TO_REPRESENTATIVE_ACTUAL_PATTERN
+                    .get(remainingWordsCompressedSortedSyllablePattern);
+            int runningSyllableTotal = 0;
+            final StringBuilder sb = new StringBuilder();
+            sb.append(startingWord.word() + " ");
+            runningSyllableTotal += startingWord.numSyllables();
+            if (runningSyllableTotal == 5) {
+                sb.append(System.lineSeparator());
+            }
+            for (int syllablesForWord : syllableTemplate) {
+                final String nextWord = wordsBySyllableCount.get(syllablesForWord).pop();
+                sb.append(nextWord + " ");
+                runningSyllableTotal += syllablesForWord;
+                if (runningSyllableTotal == 5 || runningSyllableTotal == 12) {
+                    sb.append(System.lineSeparator());
+                }
+            }
+            return sb.toString();
+        } else {
+            // The syllable pattern was not valid, somehow
+            return null;
+        }
     }
 
     private static Map<Integer, List<List<Integer>>> buildHaikuSyllablePatternsAfterOrIncludingFirstWord() {
@@ -209,7 +269,7 @@ public class HaikuSyllableCountUtils {
                         fullPattern.addAll(lineOnePattern);
                         fullPattern.addAll(lineTwoPattern);
                         fullPattern.addAll(lineThreePattern);
-                        fullPattern.sort(Integer::compare);
+                        // fullPattern.sort(Integer::compare);
                         final int numSyllables = lineOneLen + LINE_TWO_SCOUNT + LINE_THREE_SCOUNT;
                         validHaikuSyllablePatternsAfterOrIncludingFirstWord
                                 .computeIfAbsent(numSyllables, ArrayList::new)
@@ -219,7 +279,8 @@ public class HaikuSyllableCountUtils {
             }
         }
         // validHaikuSyllablePatternsAfterFirstWord.sort();
-        System.out.print(validHaikuSyllablePatternsAfterOrIncludingFirstWord);
+        // TODO: remove logging
+        // System.out.print(validHaikuSyllablePatternsAfterOrIncludingFirstWord);
         return validHaikuSyllablePatternsAfterOrIncludingFirstWord;
     }
 
@@ -250,7 +311,7 @@ public class HaikuSyllableCountUtils {
      */
     private static List<List<Integer>> findValidHaikuSyllablePatterns(final int lineSCount) {
         // TODO: remove logging
-        System.out.println("%d-syllable graph:".formatted(lineSCount));
+        // System.out.println("%d-syllable graph:".formatted(lineSCount));
         // The value inside a node will match the cost of all edges leading into that
         // node. This makes it easier to extract the result at the end.
         final Graph<Integer> g = new Graph<>();
@@ -283,12 +344,12 @@ public class HaikuSyllableCountUtils {
             }
         }
         // TODO: remove logging
-        for (List<Node<Integer>> nodeList : nodesByCost) {
-            for (Node<Integer> node : nodeList) {
-                System.out.println(node);
-            }
-        }
-        System.out.println("***");
+        // for (List<Node<Integer>> nodeList : nodesByCost) {
+        // for (Node<Integer> node : nodeList) {
+        // System.out.println(node);
+        // }
+        // }
+        // System.out.println("***");
 
         // Then find all paths through the graph that start from the zero-node and have
         // a total cost of lineSCount. These are returned as sequences of node values.
@@ -296,11 +357,12 @@ public class HaikuSyllableCountUtils {
         List<List<Integer>> fullCostPaths = g.findAllPathsWithCost(nodeZero, lineSCount).stream()
                 .map(path -> path.subList(1, path.size())).toList();
         // TODO: remove logging
-        System.out.println("Cost-%d paths (%d found):".formatted(lineSCount, fullCostPaths.size()));
-        for (List<Integer> path : fullCostPaths) {
-            System.out.println(path);
-        }
-        System.out.println("----");
+        // System.out.println("Cost-%d paths (%d found):".formatted(lineSCount,
+        // fullCostPaths.size()));
+        // for (List<Integer> path : fullCostPaths) {
+        // System.out.println(path);
+        // }
+        // System.out.println("----");
 
         return fullCostPaths;
     }
