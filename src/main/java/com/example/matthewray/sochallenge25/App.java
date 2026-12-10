@@ -158,7 +158,16 @@ public class App {
         return false;
     }
 
+    /**
+     * Builds a haiku from the collection of all words, starting with the given
+     * word, with at least one each of the following word types: noun, verb,
+     * adjective, adverb. Returns null if no haiku is possible.
+     */
     private static String buildHaiku(final List<HaikuWord> allWords, final HaikuWord startingWord) {
+        // Early abort for impossible starting words
+        if (startingWord.numSyllables() > HaikuSyllableCountUtils.LINE_ONE_SCOUNT) {
+            return null;
+        }
         // rearrange starting word to be the final thing in the list for building the
         // graph and matrix
         List<HaikuWord> wordsToProcess = new ArrayList<>(allWords.size());

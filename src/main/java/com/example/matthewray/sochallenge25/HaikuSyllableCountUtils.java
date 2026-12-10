@@ -14,7 +14,7 @@ import com.example.matthewray.sochallenge25.Graph.Node;
 public class HaikuSyllableCountUtils {
     private static final int NUM_HAIKU_LINES = 3;
     // "SCOUNT" stands for "syllable count"
-    private static final int LINE_ONE_SCOUNT = 5;
+    public static final int LINE_ONE_SCOUNT = 5;
     private static final int LINE_TWO_SCOUNT = 7;
     private static final int LINE_THREE_SCOUNT = 5;
     private static final int MAX_LINE_SCOUNT = LINE_TWO_SCOUNT;
