@@ -21,8 +21,6 @@ public class App {
     public static void main(String[] args) {
         final String haikuWordsFilename = args[0];
         List<HaikuWord> allWords = importWords(haikuWordsFilename);
-        Graph<HaikuWord> g = new Graph<>();
-        final Matrix<Set<Graph.Node<HaikuWord>>> matrix = buildAndFillMatrix(allWords, g);
         // Get by id
         try (Scanner reader = new Scanner(System.in)) {
             int id;
