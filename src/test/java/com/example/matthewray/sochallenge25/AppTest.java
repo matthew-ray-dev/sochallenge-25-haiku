@@ -1,7 +1,7 @@
 package com.example.matthewray.sochallenge25;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -9,9 +9,9 @@ import java.io.PrintStream;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * Unit test for AppTest.
@@ -21,7 +21,7 @@ public class AppTest {
     private PrintStream capturedPrintStream;
     private PrintStream originalSystemOut;
 
-    @Before
+    @BeforeEach
     public void redirectOutput() {
         originalSystemOut = System.out;
         capturedOutputStream = new ByteArrayOutputStream();
@@ -29,7 +29,7 @@ public class AppTest {
         System.setOut(capturedPrintStream);
     }
 
-    @After
+    @AfterEach
     public void unRedirectOutput() {
         System.setOut(originalSystemOut);
         if (capturedPrintStream != null) {
@@ -73,8 +73,8 @@ public class AppTest {
         for (int i = 0; i < importedWords.size(); i++) {
             // System.out.println("CAPTURED LINE: " + actualOutput[i]);
             final String haikuWordStr = importedWords.get(i).toString();
-            assertTrue("Failure on word " + i + ", \"" + haikuWordStr + "\"",
-                    expectedToStringPattern.matcher(haikuWordStr).matches());
+            assertTrue(expectedToStringPattern.matcher(haikuWordStr).matches(),
+                    "Failure on word " + i + ", \"" + haikuWordStr + "\"");
         }
     }
 

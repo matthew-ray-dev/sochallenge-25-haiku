@@ -1,7 +1,6 @@
 package com.example.matthewray.sochallenge25;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -11,9 +10,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import com.example.matthewray.sochallenge25.Graph.Node;
 
@@ -25,7 +24,7 @@ public class GraphTest {
     // private PrintStream capturedPrintStream;
     // private PrintStream originalSystemOut;
 
-    // @Before
+    // @BeforeEach
     // public void redirectOutput() {
     // originalSystemOut = System.out;
     // capturedOutputStream = new ByteArrayOutputStream();
@@ -33,7 +32,7 @@ public class GraphTest {
     // System.setOut(capturedPrintStream);
     // }
 
-    // @After
+    // @AfterEach
     // public void unRedirectOutput() {
     // System.setOut(originalSystemOut);
     // if (capturedPrintStream != null) {
@@ -154,7 +153,7 @@ public class GraphTest {
         while (itrExpected.hasNext() && itrActual.hasNext()) {
             final Object e = itrExpected.next();
             final Object a = itrActual.next();
-            assertEquals("Mismatch at index " + i, e, a);
+            assertEquals(e, a, "Mismatch at index " + i);
             i++;
         }
     }

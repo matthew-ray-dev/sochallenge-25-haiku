@@ -1,16 +1,15 @@
 package com.example.matthewray.sochallenge25;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import org.junit.Assert;
-import org.junit.Test;
-import org.junit.function.ThrowingRunnable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * Unit test for HaikuSyllableCountUtils.
@@ -417,10 +416,10 @@ public class HaikuSyllableCountUtilsTest {
             final String expectedLongBitstr) {
         final long expectedLong = binaryStringToUnsignedLong(expectedLongBitstr);
         final long actualLong = HaikuSyllableCountUtils.convertSyllablePatternListToUnsignedLong(syllableCountList);
-        Assert.assertEquals(expectedLong, actualLong);
+        assertEquals(expectedLong, actualLong);
         final List<Integer> reconvertedList = HaikuSyllableCountUtils
                 .convertSyllablePatternUnsignedLongToList(actualLong);
-        Assert.assertEquals(syllableCountList, reconvertedList);
+        assertEquals(syllableCountList, reconvertedList);
     }
 
     private long binaryStringToUnsignedLong(String s) {
@@ -428,7 +427,7 @@ public class HaikuSyllableCountUtilsTest {
     }
 
     private <T extends Throwable> T assertThrowsWithExpectedMessage(final Class<T> expectedThrowable,
-            final String expectedThrowableMessage, final ThrowingRunnable runnable) {
+            final String expectedThrowableMessage, final Executable runnable) {
         T actualThrown = assertThrows(expectedThrowable, runnable);
         assertEquals(expectedThrowableMessage, actualThrown.getMessage());
         return actualThrown;
