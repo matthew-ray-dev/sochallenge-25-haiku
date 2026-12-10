@@ -1,4 +1,4 @@
-package com.example.matthewray.sochallenge25.syllablecount;
+package com.example.matthewray.sochallenge25;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
@@ -6,8 +6,8 @@ import static org.junit.Assert.assertThrows;
 import java.util.List;
 
 import org.junit.Test;
-import com.example.matthewray.Matrix;
-import com.example.matthewray.Matrix.Slice;
+
+import com.example.matthewray.sochallenge25.Matrix.Slice;
 
 public class MatrixTest {
     @Test
