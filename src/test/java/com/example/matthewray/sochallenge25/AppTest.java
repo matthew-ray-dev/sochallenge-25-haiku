@@ -52,6 +52,7 @@ public class AppTest {
         final String inputFileName = "words.json";
         final String inputFilePath = this.getClass().getClassLoader().getResource(inputFileName).getPath();
         for (int i = 1; i <= 200; i++) {
+            System.out.println("---- i == %d ----".formatted(i));
             String[] mainArgs = new String[] { inputFilePath, Integer.toString(i) };
             App.main(mainArgs);
         }
