@@ -1,12 +1,22 @@
 package com.example.matthewray.sochallenge25;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.InputMismatchException;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 import java.util.Set;
+
+import org.apache.commons.cli.CommandLine;
+import org.apache.commons.cli.CommandLineParser;
+import org.apache.commons.cli.DefaultParser;
+import org.apache.commons.cli.Options;
+import org.apache.commons.cli.ParseException;
+import org.apache.commons.cli.help.HelpFormatter;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -17,26 +27,70 @@ import tools.jackson.databind.json.JsonMapper;
  *
  */
 public class App {
-
     public static void main(String[] args) {
-        final String haikuWordsFilename = args[0];
+        // command line parsing: "interactive mode" vs not
+        Options options = new Options();
+        options.addOption("i", "interactive", false, "interactive mode");
+        CommandLineParser parser = new DefaultParser();
+        final CommandLine cmd;
+        try {
+            cmd = parser.parse(options, args);
+        } catch (ParseException e) {
+            System.out.println(e.getLocalizedMessage());
+            printCliHelp(options);
+            return;
+        }
+        final List<String> nonOptionArgs = cmd.getArgList();
+        final String haikuWordsFilename = nonOptionArgs.get(0);
         List<HaikuWord> allWords = importWords(haikuWordsFilename);
-        // Get by id
-        try (Scanner reader = new Scanner(System.in)) {
-            int id;
-            if (args.length >= 2) {
-                id = Integer.parseInt(args[1]);
+        // Get start-words by id
+        int id;
+        if (!cmd.hasOption("i")) {
+            // non-interactive
+            for (int i = 1; i < nonOptionArgs.size(); i++) {
+                id = Integer.parseInt(nonOptionArgs.get(i));
                 createHaikuFromStartingWord(allWords, id);
-            } else {
+                System.out.println();
+            }
+        } else {
+            // interactive
+            try (Scanner reader = new Scanner(System.in)) {
                 while (true) {
                     System.out.println("Give id number for haiku starting word (-1 to exit): ");
-                    id = reader.nextInt();
+                    try {
+                        id = reader.nextInt();
+                    } catch (InputMismatchException e) {
+                        // Not a number
+                        System.out.println("Input was not a number.");
+                        reader.next(); // throw it away
+                        continue;
+                    } catch (NoSuchElementException | IllegalStateException e) {
+                        // Ran out of inputs
+                        break;
+                    }
                     if (id < 0) {
                         break;
                     }
                     createHaikuFromStartingWord(allWords, id);
+                    System.out.println();
                 }
             }
+        }
+    }
+
+    private static void printCliHelp(Options options) {
+        final String usage = "sochallenge-25-haiku [OPTION]... <FILE> [WORD_ID]...";
+        final String header = "FILE is a JSON-formatted file containing the word data to import."
+                + System.lineSeparator()
+                + "Each WORD_ID is the id number of a word from the imported file, which will be used as the first word of a haiku."
+                + System.lineSeparator()
+                + "If the program is run in interactive mode, word ids will instead be collected from stdin after the program starts.";
+        final String footer = "";
+        HelpFormatter formatter = HelpFormatter.builder().get();
+        try {
+            formatter.printHelp(usage, header, options, footer, false);
+        } catch (IOException e) {
+            e.printStackTrace();
         }
     }
 
@@ -49,7 +103,7 @@ public class App {
             }
         }
         if (startingWord == null) {
-            System.out.println("No valid word with that id");
+            System.out.println("No valid word with id %d.".formatted(startingWordId));
         } else {
             System.out.println("First word: \"" + startingWord.word() + "\"");
             final String haiku = buildHaiku(allWords, startingWord);
@@ -158,7 +212,16 @@ public class App {
         return false;
     }
 
+    /**
+     * Builds a haiku from the collection of all words, starting with the given
+     * word, with at least one each of the following word types: noun, verb,
+     * adjective, adverb. Returns null if no haiku is possible.
+     */
     private static String buildHaiku(final List<HaikuWord> allWords, final HaikuWord startingWord) {
+        // Early abort for impossible starting words
+        if (startingWord.numSyllables() > HaikuSyllableCountUtils.LINE_ONE_SCOUNT) {
+            return null;
+        }
         // rearrange starting word to be the final thing in the list for building the
         // graph and matrix
         List<HaikuWord> wordsToProcess = new ArrayList<>(allWords.size());
